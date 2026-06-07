@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Operador — Arca Continental</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #f1f5f9; }
+    .arca-red { background: #E3001B; }
+    .sidebar { width: 240px; min-height: 100vh; background: #1e293b; }
+    .spinner { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .fade-in { animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .badge-entregado { background: #dcfce7; color: #166534; }
+    .badge-camino { background: #dbeafe; color: #1e40af; }
+    .badge-preparacion { background: #fef9c3; color: #854d0e; }
+    .badge-registrado { background: #f1f5f9; color: #475569; }
+    .badge-risk { background: #fee2e2; color: #991b1b; }
+    .metric-card { background: white; border-radius: 16px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .alert-new { border-left: 3px solid #E3001B; background: #fff5f5; }
+  </style>
+</head>
+<body class="flex">
+
+<!-- Sidebar -->
+<aside class="sidebar fixed top-0 left-0 z-30 flex flex-col">
+  <div class="p-5 border-b border-white/10">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 arca-red rounded-lg flex items-center justify-center">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+        </svg>
+      </div>
+      <div>
+        <p class="text-white font-bold text-sm">Arca Continental</p>
+        <p class="text-gray-400 text-xs">Panel Operador</p>
+      </div>
+    </div>
+  </div>
+
+  <nav class="flex-1 p-4 space-y-1">
+    <button onclick="showSection('metrics')" id="nav-metrics"
+      class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-white/10 text-white transition">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      Métricas
+    </button>
+    <button onclick="showSection('orders')" id="nav-orders"
+      class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/10 transition">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      Pedidos
+      <span id="orders-badge" class="hidden ml-auto bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">0</span>
+    </button>
+    <button onclick="showSection('alerts')" id="nav-alerts"
+      class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/10 transition">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+      Alertas
+      <span id="alerts-badge" class="hidden ml-auto bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">0</span>
+    </button>
+  </nav>
+
+  <div class="p-4 border-t border-white/10">
+    <div class="flex items-center gap-2 mb-3">
+      <div class="w-8 h-8 bg-red-500/20 rounded-full flex items-center justify-center">
+        <span id="op-initial" class="text-red-300 text-sm font-bold">O</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <p id="op-name" class="text-white text-xs font-medium truncate">Operador</p>
+        <p id="op-cedis" class="text-gray-400 text-xs">CEDIS —</p>
+      </div>
+    </div>
+    <button onclick="logout()" class="w-full text-left text-xs text-gray-400 hover:text-red-400 transition flex items-center gap-2">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+      Cerrar sesión
+    </button>
+  </div>
+</aside>
+
+<!-- Main content -->
+<main class="ml-60 flex-1 p-6 min-h-screen">
+
+  <!-- ── METRICS ── -->
+  <section id="section-metrics" class="fade-in">
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900">Panel de Control</h1>
+      <p class="text-gray-500 text-sm mt-1">Resumen en tiempo real · <span id="last-updated">Actualizando...</span></p>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="metric-card">
+        <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Total Pedidos</p>
+        <p id="m-total" class="text-3xl font-bold text-gray-900">—</p>
+      </div>
+      <div class="metric-card">
+        <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Entregados</p>
+        <p id="m-delivered" class="text-3xl font-bold text-green-600">—</p>
+      </div>
+      <div class="metric-card">
+        <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">En Camino</p>
+        <p id="m-transit" class="text-3xl font-bold text-blue-600">—</p>
+      </div>
+      <div class="metric-card border-l-4 border-red-500">
+        <p class="text-xs font-medium text-red-600 uppercase tracking-wide mb-2">Líneas en Riesgo</p>
+        <p id="m-risk" class="text-3xl font-bold text-red-600">—</p>
+        <p id="m-subrate" class="text-xs text-gray-400 mt-1">Tasa de sustitución: —</p>
+      </div>
+    </div>
+
+    <!-- Charts row -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <div class="bg-white rounded-2xl p-5 shadow-sm">
+        <h3 class="text-sm font-semibold text-gray-700 mb-4">Estado de Pedidos</h3>
+        <canvas id="chart-status" height="200"></canvas>
+      </div>
+      <div class="bg-white rounded-2xl p-5 shadow-sm">
+        <h3 class="text-sm font-semibold text-gray-700 mb-4">Top CEDIS por Volumen</h3>
+        <canvas id="chart-cedis" height="200"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── ORDERS ── -->
+  <section id="section-orders" class="hidden fade-in">
+    <div class="flex justify-between items-center mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-gray-900">Gestión de Pedidos</h1>
+        <p class="text-gray-500 text-sm">Todos los pedidos del sistema</p>
+      </div>
+      <button onclick="loadOrders()" class="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700 border border-gray-200 rounded-lg px-3 py-2 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        Actualizar
+      </button>
+    </div>
+
+    <!-- Filters -->
+    <div class="flex gap-3 mb-4">
+      <select id="filter-status" onchange="filterOrders()"
+        class="px-4 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-400">
+        <option value="">Todos los estados</option>
+        <option>Registrado</option>
+        <option>En preparación</option>
+        <option>En camino</option>
+        <option>Entregado</option>
+      </select>
+      <select id="filter-risk" onchange="filterOrders()"
+        class="px-4 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-400">
+        <option value="">Todos</option>
+        <option value="risk">Con riesgo de sustitución</option>
+      </select>
+      <input type="text" id="filter-search" placeholder="Buscar por cliente o SAP ID..." oninput="filterOrders()"
+        class="flex-1 px-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-400" />
+    </div>
+
+    <div id="orders-table" class="bg-white rounded-2xl shadow-sm overflow-hidden">
+      <div id="orders-loading" class="text-center py-12 text-gray-400">Cargando...</div>
+    </div>
+  </section>
+
+  <!-- ── ALERTS ── -->
+  <section id="section-alerts" class="hidden fade-in">
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900">Alertas de Sustitución</h1>
+      <p class="text-gray-500 text-sm">Notificaciones de pedidos con riesgo</p>
+    </div>
+    <div id="alerts-list" class="space-y-3"></div>
+  </section>
+</main>
+
+<!-- ── ORDER DETAIL MODAL ── -->
+<div id="order-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto fade-in">
+    <div class="p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h2 id="modal-title" class="text-xl font-bold text-gray-900">Pedido</h2>
+        <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">✕</button>
+      </div>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+const token = localStorage.getItem('token');
+const user = JSON.parse(localStorage.getItem('user') || 'null');
+
+if (!token || !user || (user.role !== 'operator' && user.role !== 'admin')) {
+  window.location.href = '/';
+}
+
+document.getElementById('op-name').textContent = user.name;
+document.getElementById('op-initial').textContent = user.name.charAt(0).toUpperCase();
+document.getElementById('op-cedis').textContent = `CEDIS ${user.cedis || '—'}`;
+
+function api(path, opts = {}) {
+  return fetch(API + path, {
+    ...opts,
+    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json', ...(opts.headers || {}) }
+  }).then(async r => {
+    if (r.status === 401) logout();
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Error');
+    return data;
+  });
+}
+
+function logout() { localStorage.clear(); window.location.href = '/'; }
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+const sections = ['metrics', 'orders', 'alerts'];
+function showSection(id) {
+  sections.forEach(s => {
+    document.getElementById(`section-${s}`).classList.toggle('hidden', s !== id);
+    const btn = document.getElementById(`nav-${s}`);
+    if (s === id) {
+      btn.className = 'nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-white/10 text-white transition';
+    } else {
+      btn.className = 'nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/10 transition';
+    }
+  });
+  if (id === 'orders') loadOrders();
+  if (id === 'alerts') loadAlerts();
+}
+
+// ── Metrics & Charts ──────────────────────────────────────────────────────────
+let statusChart = null, cedisChart = null;
+
+async function loadMetrics() {
+  try {
+    const m = await api('/api/metrics');
+    document.getElementById('m-total').textContent = m.total_orders.toLocaleString();
+    document.getElementById('m-delivered').textContent = m.delivered.toLocaleString();
+    document.getElementById('m-transit').textContent = m.in_transit.toLocaleString();
+    document.getElementById('m-risk').textContent = m.at_risk_lines.toLocaleString();
+    document.getElementById('m-subrate').textContent = `Tasa de sustitución: ${m.substitution_rate}%`;
+    document.getElementById('last-updated').textContent = new Date().toLocaleTimeString('es-MX');
+
+    // Alerts badge
+    const alertsBadge = document.getElementById('alerts-badge');
+    alertsBadge.textContent = m.unread_alerts;
+    alertsBadge.classList.toggle('hidden', m.unread_alerts === 0);
+
+    // Status chart
+    const statusCtx = document.getElementById('chart-status').getContext('2d');
+    const statusData = {
+      labels: ['Registrado', 'En preparación', 'En camino', 'Entregado'],
+      datasets: [{
+        data: [m.registered, m.in_transit, m.in_transit, m.delivered],
+        backgroundColor: ['#94a3b8', '#fbbf24', '#60a5fa', '#4ade80'],
+        borderWidth: 0
+      }]
+    };
+    if (statusChart) statusChart.destroy();
+    statusChart = new Chart(statusCtx, {
+      type: 'doughnut',
+      data: statusData,
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+      }
+    });
+
+    // CEDIS chart
+    const cedisCtx = document.getElementById('chart-cedis').getContext('2d');
+    const cedisData = {
+      labels: m.top_cedis.map(c => `CEDIS ${c.cedis}`),
+      datasets: [{
+        label: 'Pedidos',
+        data: m.top_cedis.map(c => c.count),
+        backgroundColor: '#E3001B',
+        borderRadius: 6,
+        borderSkipped: false
+      }]
+    };
+    if (cedisChart) cedisChart.destroy();
+    cedisChart = new Chart(cedisCtx, {
+      type: 'bar',
+      data: cedisData,
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { font: { size: 11 } } }, x: { ticks: { font: { size: 10 } } } }
+      }
+    });
+
+    // Show alerts inline in metrics
+    if (m.alerts.length) {
+      const ordersBadge = document.getElementById('orders-badge');
+      ordersBadge.textContent = m.alerts.length;
+      ordersBadge.classList.remove('hidden');
+    }
+  } catch (e) { console.error(e); }
+}
+
+// ── Orders ─────────────────────────────────────────────────────────────────────
+let allOrders = [];
+async function loadOrders() {
+  document.getElementById('orders-loading').classList.remove('hidden');
+  document.getElementById('orders-table').innerHTML = '<div id="orders-loading" class="text-center py-12 text-gray-400"><svg class="w-6 h-6 spinner mx-auto mb-2 text-gray-300" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>Cargando...</div>';
+  try {
+    allOrders = await api('/api/orders');
+    filterOrders();
+  } catch (e) {
+    document.getElementById('orders-table').innerHTML = `<p class="text-center py-8 text-red-500">${e.message}</p>`;
+  }
+}
+
+function filterOrders() {
+  const status = document.getElementById('filter-status').value;
+  const risk = document.getElementById('filter-risk').value;
+  const search = document.getElementById('filter-search').value.toLowerCase();
+
+  let filtered = allOrders;
+  if (status) filtered = filtered.filter(o => o.status === status);
+  if (risk === 'risk') filtered = filtered.filter(o => o.lines_at_risk > 0);
+  if (search) filtered = filtered.filter(o =>
+    o.customer_name.toLowerCase().includes(search) ||
+    (o.sap_order_id || '').toLowerCase().includes(search) ||
+    String(o.id).includes(search)
+  );
+  renderOrdersTable(filtered);
+}
+
+const statusClass = {
+  'Entregado': 'badge-entregado',
+  'En camino': 'badge-camino',
+  'En preparación': 'badge-preparacion',
+  'Registrado': 'badge-registrado'
+};
+
+function renderOrdersTable(orders) {
+  const container = document.getElementById('orders-table');
+  if (!orders.length) {
+    container.innerHTML = '<p class="text-center py-12 text-gray-400">No hay pedidos que mostrar.</p>';
+    return;
+  }
+  container.innerHTML = `
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 border-b border-gray-100">
+        <tr>
+          <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Pedido</th>
+          <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Cliente</th>
+          <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">CEDIS</th>
+          <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Estado</th>
+          <th class="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Riesgo</th>
+          <th class="text-right px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Total</th>
+          <th class="px-4 py-3"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        ${orders.map(o => `
+          <tr class="hover:bg-gray-50 transition">
+            <td class="px-4 py-3">
+              <div>
+                <span class="font-semibold text-gray-900">#${o.id}</span>
+                <p class="text-xs text-gray-400">${new Date(o.created_at).toLocaleDateString('es-MX')}</p>
+              </div>
+            </td>
+            <td class="px-4 py-3">
+              <p class="font-medium text-gray-800">${o.customer_name}</p>
+              <p class="text-xs text-gray-400">${o.country}</p>
+            </td>
+            <td class="px-4 py-3 text-gray-700">${o.cedis}</td>
+            <td class="px-4 py-3">
+              <span class="inline-block text-xs px-2 py-1 rounded-full font-medium ${statusClass[o.status] || 'badge-registrado'}">${o.status}</span>
+            </td>
+            <td class="px-4 py-3">
+              ${o.lines_at_risk > 0
+                ? `<span class="inline-flex items-center gap-1 text-xs badge-risk px-2 py-0.5 rounded-full">⚠️ ${o.lines_at_risk}</span>`
+                : `<span class="text-xs text-green-600">✓ OK</span>`}
+            </td>
+            <td class="px-4 py-3 text-right font-semibold text-gray-900">$${o.total.toFixed(2)}</td>
+            <td class="px-4 py-3 text-right">
+              <button onclick="openOrderDetail(${o.id})"
+                class="text-xs text-blue-600 hover:text-blue-800 font-medium hover:underline">Ver</button>
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+// ── Order Detail Modal ────────────────────────────────────────────────────────
+let _modalWs = null;
+let _modalOrderId = null;
+
+async function openOrderDetail(orderId, silent = false) {
+  const modal = document.getElementById('order-modal');
+  const content = document.getElementById('modal-content');
+  if (!silent) {
+    content.innerHTML = '<div class="text-center py-8 text-gray-400">Cargando...</div>';
+    modal.classList.remove('hidden');
+    // Connect WebSocket only on first open (not on silent refresh)
+    if (orderId !== _modalOrderId) {
+      if (_modalWs) _modalWs.close();
+      _modalOrderId = orderId;
+      _modalWs = new WebSocket(`ws://localhost:8000/ws/orders/${orderId}`);
+      _modalWs.onmessage = () => {
+        loadOrders();
+        openOrderDetail(_modalOrderId, true); // silent refresh — no spinner
+      };
+      _modalWs.onerror = _modalWs.onclose = () => {};
+    }
+  }
+
+  try {
+    const order = await api(`/api/orders/${orderId}`);
+    document.getElementById('modal-title').textContent = `Pedido #${order.id} — ${order.customer_name}`;
+
+    const pendingSurveys   = order.lines.filter(l => l.needs_substitution && l.survey_status === 'pending');
+    const hasSubstitutions = order.lines.some(l => l.substitute_sku);
+    const riskLines        = order.lines.filter(l => l.needs_substitution);
+    // Only show "Confirmar" when there ARE risk lines AND all of them already have a substitute assigned
+    const allRiskResolved  = riskLines.length > 0 && riskLines.every(l => l.substitute_sku);
+
+    content.innerHTML = `
+      <div class="flex flex-wrap gap-2 mb-4">
+        <span class="text-xs px-3 py-1 rounded-full font-medium ${statusClass[order.status] || 'badge-registrado'}">${order.status}</span>
+        <span class="text-xs text-gray-500 bg-gray-50 px-3 py-1 rounded-full">CEDIS ${order.cedis}</span>
+        <span class="text-xs text-gray-500 bg-gray-50 px-3 py-1 rounded-full">SAP: ${order.sap_order_id || '—'}</span>
+        <span class="text-xs text-gray-500 bg-gray-50 px-3 py-1 rounded-full">${order.country}</span>
+      </div>
+
+      <div class="space-y-3 mb-5">
+        ${order.lines.map(l => {
+          let riskDetail = '';
+          if (l.needs_substitution) {
+            const prob = (l.substitution_probability * 100).toFixed(0);
+            if (l.survey_status === 'pending') {
+              riskDetail = `<p class="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-lg px-2 py-1 mt-1.5">⏳ Encuesta enviada al cliente · ${prob}% riesgo · esperando respuesta</p>`;
+            } else if (l.substitute_name && (l.survey_status === 'answered' || l.survey_status === 'auto')) {
+              const tag = l.survey_status === 'auto' ? '🤖 Auto-asignado' : '✅ Elegido por cliente';
+              riskDetail = `<p class="text-xs text-green-700 bg-green-50 border border-green-200 rounded-lg px-2 py-1 mt-1.5">${tag}: <strong>${l.substitute_name}</strong></p>`;
+            } else {
+              riskDetail = `<p class="text-xs text-red-600 font-medium mt-1">⚠️ ${prob}% riesgo de sustitución</p>`;
+            }
+          }
+          return `
+          <div class="p-3 rounded-xl border ${l.needs_substitution ? 'border-red-200 bg-red-50' : 'border-gray-100'}">
+            <div class="flex justify-between items-start">
+              <div class="flex-1">
+                <p class="text-sm font-semibold text-gray-800">${l.product_name}</p>
+                <p class="text-xs text-gray-400 mt-0.5">Cant: ${l.quantity} · $${l.unit_price.toFixed(2)}/u</p>
+                ${riskDetail}
+              </div>
+              <span class="text-sm font-bold text-gray-700 ml-3">$${(l.unit_price * l.quantity).toFixed(2)}</span>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+
+      <div class="border-t pt-3 mb-4 text-right">
+        <span class="text-sm text-gray-500">Total: <strong class="text-gray-900 text-lg">$${order.total.toFixed(2)}</strong></span>
+      </div>
+
+      <!-- Action buttons — shown based on order state -->
+      <div class="space-y-2" id="action-area-${order.id}">
+        ${pendingSurveys.length > 0 ? `
+          <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-3 text-sm text-yellow-800 mb-2">
+            ⏳ <strong>${pendingSurveys.length} línea(s)</strong> esperando respuesta del cliente (máx. 30 min).
+          </div>
+          <button onclick="autoSelectPending(${order.id})"
+            class="w-full py-2.5 bg-yellow-500 hover:bg-yellow-600 text-white rounded-xl font-semibold text-sm transition">
+            🤖 Asignar sustitutos automáticamente (sin esperar)
+          </button>` : ''}
+
+        ${allRiskResolved && order.status === 'Registrado' ? `
+          <button onclick="acknowledgeOrder(${order.id})"
+            class="w-full py-2.5 arca-red hover:bg-red-700 text-white rounded-xl font-semibold text-sm transition">
+            ✓ Confirmar sustitutos y enviar al transporte
+          </button>` : ''}
+
+        ${order.status === 'Registrado' && riskLines.length === 0 ? `
+          <button onclick="reEvaluateOrder(${order.id})"
+            class="w-full py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl font-medium text-sm transition">
+            🔍 Re-evaluar riesgo de sustitución
+          </button>
+          <button onclick="updateStatus(${order.id}, 'En preparación')"
+            class="w-full py-2.5 bg-yellow-500 hover:bg-yellow-600 text-white rounded-xl font-semibold text-sm transition">
+            ⚙️ Marcar como En Preparación
+          </button>` : ''}
+
+        ${order.status === 'En preparación' ? `
+          <button onclick="updateStatus(${order.id}, 'En camino')"
+            class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold text-sm transition">
+            🚚 Marcar como En Camino
+          </button>` : ''}
+
+        ${order.status === 'En camino' ? `
+          <button onclick="updateStatus(${order.id}, 'Entregado')"
+            class="w-full py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl font-semibold text-sm transition">
+            ✅ Marcar como Entregado
+          </button>` : ''}
+
+        ${hasSubstitutions && order.status === 'Entregado' ? `
+          <button onclick="awardPoints(${order.id})"
+            class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-semibold text-sm transition">
+            ⭐ Otorgar puntos Tuali al cliente
+          </button>` : ''}
+      </div>`;
+  } catch (e) {
+    content.innerHTML = `<p class="text-red-500 text-center py-8">${e.message}</p>`;
+  }
+}
+
+async function updateStatus(orderId, status) {
+  try {
+    await api(`/api/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status })
+    });
+    closeModal();
+    loadOrders();
+    loadMetrics();
+  } catch (e) {
+    alert('Error: ' + e.message);
+  }
+}
+
+async function reEvaluateOrder(orderId) {
+  try {
+    const result = await api(`/api/orders/${orderId}/re-evaluate`, { method: 'POST' });
+    if (result.newly_flagged > 0) {
+      alert(`⚠️ ${result.newly_flagged} línea(s) marcadas con riesgo. Se enviaron encuestas al cliente.`);
+    } else {
+      alert('✅ Sin nuevas alertas — los productos de este pedido no tienen riesgo de sustitución.');
+    }
+    closeModal();
+    loadOrders();
+    if (result.newly_flagged > 0) setTimeout(() => openOrderDetail(orderId), 300);
+  } catch (e) {
+    alert('Error: ' + e.message);
+  }
+}
+
+async function autoSelectPending(orderId) {
+  try {
+    const result = await api(`/api/orders/${orderId}/auto-select-pending`, { method: 'POST' });
+    alert(`🤖 ${result.assigned} sustituto(s) asignado(s) automáticamente.`);
+    closeModal();
+    loadOrders();
+    setTimeout(() => openOrderDetail(orderId), 300);
+  } catch (e) {
+    alert('Error: ' + e.message);
+  }
+}
+
+async function acknowledgeOrder(orderId) {
+  try {
+    const result = await api(`/api/orders/${orderId}/acknowledge`, { method: 'POST' });
+    alert(`✅ ${result.message}`);
+    closeModal();
+    loadOrders();
+  } catch (e) {
+    alert('Error: ' + e.message);
+  }
+}
+
+async function awardPoints(orderId) {
+  try {
+    const result = await api(`/api/orders/${orderId}/award-points`, { method: 'POST' });
+    alert(`⭐ ${result.points_awarded} puntos Tuali otorgados al cliente.\nTotal del cliente: ${result.total_points} puntos.`);
+    closeModal();
+  } catch (e) {
+    alert('Error: ' + e.message);
+  }
+}
+
+function closeModal() {
+  document.getElementById('order-modal').classList.add('hidden');
+  if (_modalWs) { _modalWs.close(); _modalWs = null; }
+  _modalOrderId = null;
+}
+
+// ── Alerts ────────────────────────────────────────────────────────────────────
+async function loadAlerts() {
+  try {
+    const notifs = await api('/api/notifications');
+    const list = document.getElementById('alerts-list');
+    if (!notifs.length) {
+      list.innerHTML = '<div class="text-center py-12 text-gray-400"><p class="text-5xl mb-4">🔔</p><p>Sin alertas pendientes</p></div>';
+      return;
+    }
+    list.innerHTML = notifs.map(n => `
+      <div class="bg-white rounded-xl p-4 shadow-sm ${n.read ? '' : 'alert-new'} fade-in">
+        <div class="flex items-start gap-3">
+          <span class="text-xl">${n.type === 'substitution_alert' || n.type === 'substitution_confirmed' ? '⚠️' : n.type === 'order_update' ? '📦' : '🔔'}</span>
+          <div class="flex-1">
+            <p class="text-sm text-gray-800 ${n.read ? '' : 'font-semibold'}">${n.message}</p>
+            <p class="text-xs text-gray-400 mt-1">${new Date(n.created_at).toLocaleString('es-MX')}</p>
+            ${n.order_id ? `<button onclick="openOrderDetail(${n.order_id})" class="mt-2 text-xs text-blue-600 hover:underline font-medium">Ver pedido #${n.order_id} →</button>` : ''}
+          </div>
+          ${!n.read ? `<button onclick="markReadOp(${n.id}, this)" class="text-xs text-gray-400 hover:text-gray-600">✓</button>` : ''}
+        </div>
+      </div>`).join('');
+  } catch (e) {}
+}
+
+async function markReadOp(id, btn) {
+  await api(`/api/notifications/${id}/read`, { method: 'PUT' });
+  btn.closest('.alert-new')?.classList.remove('alert-new');
+  btn.remove();
+}
+
+// ── Real-time: WebSocket is managed inside openOrderDetail ────────────────────
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadMetrics();
+setInterval(loadMetrics, 30000);
+
+// Auto-refresh orders every 5 s when the orders tab is active
+setInterval(() => {
+  const ordersSection = document.getElementById('section-orders');
+  if (ordersSection && !ordersSection.classList.contains('hidden')) {
+    loadOrders();
+  }
+}, 5000);
+</script>
+</body>
+</html>

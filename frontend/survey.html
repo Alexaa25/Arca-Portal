@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Encuesta de Sustitución — Arca Continental</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #f8fafc; }
+    .arca-red { background: #E3001B; }
+    .spinner { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .fade-in { animation: fadeIn 0.4s ease; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+    .option-card { transition: all 0.15s; cursor: pointer; border: 2px solid transparent; }
+    .option-card:hover { border-color: #E3001B; background: #fff5f5; }
+    .option-card.selected { border-color: #E3001B; background: #fff5f5; }
+    .option-card.selected .check { display: flex; }
+    .check { display: none; }
+    .timer-bar { transition: width 1s linear; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+  <!-- Loading state -->
+  <div id="loading" class="text-center">
+    <svg class="w-10 h-10 spinner mx-auto text-gray-300 mb-3" fill="none" viewBox="0 0 24 24">
+      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+    </svg>
+    <p class="text-gray-400">Cargando encuesta...</p>
+  </div>
+
+  <!-- Survey card -->
+  <div id="survey-card" class="hidden w-full max-w-lg fade-in">
+    <!-- Header -->
+    <div class="text-center mb-6">
+      <div class="inline-flex items-center justify-center w-16 h-16 arca-red rounded-2xl shadow-lg mb-3">
+        <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+        </svg>
+      </div>
+      <h1 class="text-xl font-bold text-gray-900">Aviso de Sustitución</h1>
+      <p class="text-gray-500 text-sm mt-1">Arca Continental · Tuali</p>
+    </div>
+
+    <!-- Alert box -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-4">
+      <div class="bg-red-50 border border-red-200 rounded-xl p-4 mb-5">
+        <p class="text-sm font-semibold text-red-800 mb-1">Producto no disponible</p>
+        <p class="text-sm text-red-700">El producto que solicitaste:</p>
+        <p id="original-product" class="text-base font-bold text-red-900 mt-1"></p>
+        <p class="text-sm text-red-600 mt-2">podría no estar disponible para tu pedido. Por favor elige una alternativa del mismo sabor o categoría.</p>
+      </div>
+
+      <!-- Timer -->
+      <div class="mb-5">
+        <div class="flex justify-between items-center mb-1.5">
+          <p class="text-xs font-medium text-gray-600">Tiempo para responder</p>
+          <span id="timer-text" class="text-xs font-bold text-red-600">—</span>
+        </div>
+        <div class="h-2 bg-gray-100 rounded-full overflow-hidden">
+          <div id="timer-bar" class="h-full arca-red rounded-full timer-bar" style="width:100%"></div>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">Si no respondes, elegiremos automáticamente la opción más similar.</p>
+      </div>
+
+      <!-- Options -->
+      <p class="text-sm font-semibold text-gray-700 mb-3">Elige tu alternativa preferida:</p>
+      <div id="options-list" class="space-y-3"></div>
+
+      <!-- Submit -->
+      <div id="submit-section" class="hidden mt-5">
+        <div class="border-t border-gray-100 pt-4">
+          <p class="text-sm text-gray-600 mb-3">Has seleccionado: <strong id="selected-name" class="text-gray-900"></strong></p>
+          <button onclick="submitAnswer()"
+            class="w-full py-3 arca-red hover:bg-red-700 text-white font-semibold rounded-xl transition flex items-center justify-center gap-2">
+            Confirmar selección
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-center text-xs text-gray-400">Pedido Arca Continental · Notificación enviada también a tu app Tuali</p>
+  </div>
+
+  <!-- Expired state -->
+  <div id="expired-card" class="hidden w-full max-w-md text-center fade-in">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+      <div class="text-5xl mb-4">⏰</div>
+      <h2 class="text-xl font-bold text-gray-900 mb-2">Tiempo expirado</h2>
+      <p class="text-gray-500 text-sm">La encuesta ha expirado. Hemos seleccionado automáticamente el producto más similar para tu pedido.</p>
+      <p class="text-gray-400 text-xs mt-4">Recibirás una notificación cuando tu pedido esté en camino.</p>
+    </div>
+  </div>
+
+  <!-- Already answered state -->
+  <div id="answered-card" class="hidden w-full max-w-md text-center fade-in">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+      <div class="text-5xl mb-4">✅</div>
+      <h2 class="text-xl font-bold text-gray-900 mb-2">¡Gracias por responder!</h2>
+      <p id="answered-msg" class="text-gray-500 text-sm">Tu selección ha sido registrada. El operador ha sido notificado.</p>
+      <button onclick="window.location.href='/dashboard'" class="mt-6 px-6 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium text-sm transition">
+        Volver a mis pedidos →
+      </button>
+    </div>
+  </div>
+
+  <!-- Success state -->
+  <div id="success-card" class="hidden w-full max-w-md text-center fade-in">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+      <div class="text-5xl mb-4">🎉</div>
+      <h2 class="text-xl font-bold text-gray-900 mb-2">¡Selección confirmada!</h2>
+      <p id="success-msg" class="text-gray-500 text-sm mb-2"></p>
+      <p class="text-gray-400 text-xs">Hemos notificado al operador. Recibirás tu pedido pronto.</p>
+      <button onclick="window.location.href='/dashboard'" class="mt-6 px-6 py-2.5 arca-red hover:bg-red-700 text-white rounded-xl font-medium text-sm transition">
+        Ver mis pedidos →
+      </button>
+    </div>
+  </div>
+
+<script>
+const API = 'http://localhost:8000';
+const token = localStorage.getItem('token');
+if (!token) window.location.href = '/';
+
+function api(path, opts = {}) {
+  return fetch(API + path, {
+    ...opts,
+    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json', ...(opts.headers || {}) }
+  }).then(async r => {
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Error');
+    return data;
+  });
+}
+
+// Get survey ID from URL path: /survey/123
+const surveyId = window.location.pathname.split('/').pop();
+let survey = null;
+let selectedSku = null;
+let selectedName = null;
+let timerInterval = null;
+
+async function loadSurvey() {
+  try {
+    survey = await api(`/api/survey/${surveyId}`);
+
+    if (survey.status === 'expired' || survey.status === 'auto_selected') {
+      show('expired-card');
+      return;
+    }
+    if (survey.status === 'answered') {
+      document.getElementById('answered-msg').textContent = `Tu selección fue: ${survey.selected_name}. El operador ha sido notificado.`;
+      show('answered-card');
+      return;
+    }
+
+    // Show survey
+    show('survey-card');
+    renderSurvey();
+  } catch (e) {
+    document.getElementById('loading').innerHTML = `<p class="text-red-500">${e.message}</p>`;
+  }
+}
+
+function renderSurvey() {
+  document.getElementById('original-product').textContent = survey.original_product_name || `Línea de pedido #${survey.order_line_id}`;
+
+  startTimer(new Date(survey.expires_at));
+
+  const list = document.getElementById('options-list');
+  if (!survey.options.length) {
+    list.innerHTML = '<p class="text-sm text-gray-400 text-center py-4">No hay alternativas disponibles en este momento.</p>';
+    return;
+  }
+
+  const origPrice = survey.original_price || 0;
+
+  list.innerHTML = survey.options.map((opt, i) => {
+    const price = opt.price || 0;
+    const simPct = opt.similarity != null ? Math.round(opt.similarity * 100) : null;
+
+    // Price diff badge
+    let priceBadge = '';
+    if (opt.price_label) {
+      const isDown = opt.price_label.startsWith('−');
+      const isUp   = opt.price_label.startsWith('+');
+      const color  = isDown ? 'text-green-700 bg-green-50 border-green-200'
+                   : isUp   ? 'text-orange-700 bg-orange-50 border-orange-200'
+                             : 'text-gray-600 bg-gray-50 border-gray-200';
+      priceBadge = `<span class="text-xs font-medium border rounded-full px-2 py-0.5 ${color}">${opt.price_label}</span>`;
+    }
+
+    // Similarity badge — only show if < 100 % so it adds info
+    const simBadge = (simPct != null && simPct < 100)
+      ? `<span class="text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">${simPct}% similar</span>`
+      : `<span class="text-xs text-green-600 bg-green-50 px-2 py-0.5 rounded-full">Categoría idéntica</span>`;
+
+    return `
+    <div id="opt-${i}" class="option-card bg-white border-2 border-gray-100 rounded-xl p-4 flex items-center gap-4"
+      onclick="selectOption('${opt.sku}', '${opt.name.replace(/'/g, "\\'")}', ${i})">
+      <div class="w-10 h-10 bg-red-50 rounded-xl flex items-center justify-center flex-shrink-0">
+        <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+        </svg>
+      </div>
+      <div class="flex-1 min-w-0">
+        <p class="text-sm font-semibold text-gray-800 leading-tight">${opt.name}</p>
+        <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+          ${price ? `<span class="text-sm font-bold text-gray-900">$${price.toFixed(2)}</span>` : ''}
+          ${priceBadge}
+          ${simBadge}
+        </div>
+      </div>
+      <div class="check w-6 h-6 arca-red rounded-full items-center justify-center flex-shrink-0">
+        <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+        </svg>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectOption(sku, name, index) {
+  selectedSku = sku;
+  selectedName = name;
+
+  // Reset all cards
+  document.querySelectorAll('.option-card').forEach(el => el.classList.remove('selected'));
+  document.getElementById(`opt-${index}`).classList.add('selected');
+
+  document.getElementById('selected-name').textContent = name;
+  document.getElementById('submit-section').classList.remove('hidden');
+}
+
+async function submitAnswer() {
+  if (!selectedSku) return;
+  try {
+    const result = await api(`/api/survey/${surveyId}/answer`, {
+      method: 'POST',
+      body: JSON.stringify({ selected_sku: selectedSku, selected_name: selectedName })
+    });
+    clearInterval(timerInterval);
+    document.getElementById('success-msg').textContent = `Seleccionaste: "${selectedName}". Tu pedido será preparado con este producto.`;
+    show('success-card');
+  } catch (e) {
+    alert('Error al enviar: ' + e.message);
+  }
+}
+
+function startTimer(expiresAt) {
+  const total = expiresAt - new Date();
+  if (total <= 0) {
+    show('expired-card');
+    return;
+  }
+
+  function update() {
+    const remaining = expiresAt - new Date();
+    if (remaining <= 0) {
+      clearInterval(timerInterval);
+      show('expired-card');
+      return;
+    }
+    const mins = Math.floor(remaining / 60000);
+    const secs = Math.floor((remaining % 60000) / 1000);
+    document.getElementById('timer-text').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+    const pct = (remaining / total) * 100;
+    document.getElementById('timer-bar').style.width = `${pct}%`;
+    if (pct < 30) document.getElementById('timer-bar').style.background = '#f59e0b';
+    if (pct < 10) document.getElementById('timer-bar').style.background = '#dc2626';
+  }
+
+  update();
+  timerInterval = setInterval(update, 1000);
+}
+
+function show(id) {
+  ['loading', 'survey-card', 'expired-card', 'answered-card', 'success-card'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+}
+
+loadSurvey();
+</script>
+</body>
+</html>

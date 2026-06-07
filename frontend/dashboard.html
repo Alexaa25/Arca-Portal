@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mi Portal — Arca Continental</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #f8fafc; }
+    .arca-red { background: #E3001B; }
+    .arca-red-text { color: #E3001B; }
+    .arca-border { border-color: #E3001B; }
+    .spinner { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .fade-in { animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .badge-risk { background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; }
+    .badge-ok { background: #F0FDF4; color: #16A34A; border: 1px solid #BBF7D0; }
+    .badge-transit { background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; }
+    .badge-pending { background: #FFFBEB; color: #D97706; border: 1px solid #FDE68A; }
+    .notification-dot { width: 8px; height: 8px; background: #E3001B; border-radius: 50%; }
+  </style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex justify-between items-center h-16">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 arca-red rounded-lg flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+          </svg>
+        </div>
+        <div>
+          <span class="font-bold text-gray-900 text-lg">Arca Continental</span>
+          <span class="text-gray-400 text-sm ml-2">Portal de Pedidos</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-4">
+        <!-- Notifications -->
+        <button onclick="toggleNotifications()" class="relative p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+          </svg>
+          <span id="notif-badge" class="hidden absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold">0</span>
+        </button>
+        <!-- Points -->
+        <div class="flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+          <svg class="w-4 h-4 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+          </svg>
+          <span id="points-display" class="text-sm font-semibold text-amber-700">0 pts</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center">
+            <span id="user-initial" class="text-red-700 font-bold text-sm">M</span>
+          </div>
+          <span id="user-name" class="text-sm font-medium text-gray-700 hidden sm:block">Usuario</span>
+        </div>
+        <button onclick="logout()" class="text-sm text-gray-500 hover:text-red-600 transition">Salir</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Notifications dropdown -->
+<div id="notif-panel" class="hidden fixed top-16 right-4 w-96 max-h-96 overflow-y-auto bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 fade-in">
+  <div class="p-4 border-b border-gray-100 flex justify-between items-center">
+    <h3 class="font-semibold text-gray-900">Notificaciones</h3>
+    <button onclick="markAllRead()" class="text-xs text-blue-600 hover:underline">Marcar todas como leídas</button>
+  </div>
+  <div id="notif-list" class="divide-y divide-gray-50"></div>
+</div>
+
+<!-- Main layout -->
+<div class="max-w-7xl mx-auto px-4 py-8">
+  <!-- View tabs -->
+  <div class="flex gap-2 mb-6 border-b border-gray-200">
+    <button onclick="showView('catalog')" id="tab-catalog"
+      class="px-4 py-2 text-sm font-semibold border-b-2 border-red-600 text-red-600 -mb-px transition">
+      Catálogo
+    </button>
+    <button onclick="showView('orders')" id="tab-orders"
+      class="px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-700 -mb-px transition">
+      Mis Pedidos
+    </button>
+  </div>
+
+  <!-- ── CATALOG VIEW ── -->
+  <div id="view-catalog" class="fade-in">
+    <!-- Cart summary -->
+    <div id="cart-bar" class="hidden mb-4 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+        </svg>
+        <span id="cart-count" class="font-semibold text-red-700">0 producto(s)</span>
+        <span id="cart-total" class="text-red-600">$0.00</span>
+      </div>
+      <button onclick="showCheckout()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
+        Ver carrito y ordenar
+      </button>
+    </div>
+
+    <!-- Search & filters -->
+    <div class="flex gap-3 mb-6">
+      <div class="flex-1 relative">
+        <svg class="w-4 h-4 absolute left-3 top-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/>
+        </svg>
+        <input type="text" id="search-input" placeholder="Buscar productos..." oninput="searchProducts()"
+          class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-transparent" />
+      </div>
+      <select id="category-filter" onchange="searchProducts()"
+        class="px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-400 bg-white">
+        <option value="">Todas las categorías</option>
+      </select>
+    </div>
+
+    <!-- Products grid -->
+    <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+    <div id="products-loading" class="text-center py-12 text-gray-400">
+      <svg class="w-8 h-8 spinner mx-auto mb-2" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+      </svg>
+      Cargando productos...
+    </div>
+  </div>
+
+  <!-- ── ORDERS VIEW ── -->
+  <div id="view-orders" class="hidden fade-in">
+    <div id="orders-list" class="space-y-4"></div>
+    <div id="orders-loading" class="text-center py-12 text-gray-400">Cargando pedidos...</div>
+  </div>
+</div>
+
+<!-- ── CHECKOUT MODAL ── -->
+<div id="checkout-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto fade-in">
+    <div class="p-6">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-xl font-bold text-gray-900">Confirmar Pedido</h2>
+        <button onclick="closeCheckout()" class="text-gray-400 hover:text-gray-600">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-1">CEDIS de entrega</label>
+        <select id="checkout-cedis" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-400">
+          <option value="3804">CEDIS 3804 — Ciudad de México Norte</option>
+          <option value="3001">CEDIS 3001 — Monterrey</option>
+          <option value="3301">CEDIS 3301 — Guadalajara</option>
+          <option value="3101">CEDIS 3101 — Puebla</option>
+          <option value="3402">CEDIS 3402 — Tijuana</option>
+          <option value="3808">CEDIS 3808 — León</option>
+          <option value="3916">CEDIS 3916 — Mérida</option>
+          <option value="71">CEDIS 71 — Guayaquil (Ecuador)</option>
+        </select>
+      </div>
+      <div id="checkout-items" class="space-y-3 mb-4 max-h-60 overflow-y-auto"></div>
+      <div class="border-t border-gray-100 pt-4 space-y-1 mb-4">
+        <div class="flex justify-between text-sm text-gray-600">
+          <span>Subtotal</span><span id="co-subtotal">$0.00</span>
+        </div>
+        <div class="flex justify-between text-sm text-gray-600">
+          <span>IVA (16%)</span><span id="co-iva">$0.00</span>
+        </div>
+        <div class="flex justify-between font-bold text-gray-900">
+          <span>Total</span><span id="co-total">$0.00</span>
+        </div>
+      </div>
+      <div id="checkout-error" class="hidden mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm"></div>
+      <button onclick="placeOrder()" id="place-order-btn"
+        class="w-full py-3 arca-red hover:bg-red-700 text-white font-semibold rounded-xl transition flex items-center justify-center gap-2">
+        Confirmar Pedido
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── INLINE SURVEY MODAL ── -->
+<div id="survey-modal" class="hidden fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto fade-in">
+    <div class="p-6">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-gray-900">Elige una alternativa</h2>
+          <p id="survey-original-name" class="text-sm text-red-600 mt-0.5"></p>
+        </div>
+        <button onclick="closeSurveyModal()" class="text-gray-400 hover:text-gray-600">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <!-- Timer -->
+      <div class="mb-4">
+        <div class="flex justify-between text-xs mb-1">
+          <span class="text-gray-500">Tiempo para responder</span>
+          <span id="survey-timer-text" class="font-bold text-red-600"></span>
+        </div>
+        <div class="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          <div id="survey-timer-bar" class="h-full bg-red-500 rounded-full transition-all duration-1000" style="width:100%"></div>
+        </div>
+      </div>
+      <div id="survey-options-list" class="space-y-3 mb-4"></div>
+      <button id="survey-submit-btn" onclick="submitSurveyInline()" disabled
+        class="w-full py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-200 disabled:text-gray-400 text-white font-semibold rounded-xl transition">
+        Confirmar selección
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── ORDER DETAIL MODAL ── -->
+<div id="order-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto fade-in">
+    <div class="p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h2 id="order-modal-title" class="text-xl font-bold text-gray-900">Detalle del Pedido</h2>
+        <button onclick="closeOrderModal()" class="text-gray-400 hover:text-gray-600">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="order-modal-content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+const token = localStorage.getItem('token');
+const user = JSON.parse(localStorage.getItem('user') || 'null');
+
+if (!token || !user || user.role !== 'client') {
+  window.location.href = '/';
+}
+
+document.getElementById('user-name').textContent = user.name;
+document.getElementById('user-initial').textContent = user.name.charAt(0).toUpperCase();
+document.getElementById('points-display').textContent = `${user.loyalty_points} pts`;
+
+function api(path, opts = {}) {
+  return fetch(API + path, {
+    ...opts,
+    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json', ...(opts.headers || {}) }
+  }).then(async r => {
+    if (r.status === 401) { logout(); }
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Error del servidor');
+    return data;
+  });
+}
+
+function logout() {
+  localStorage.clear();
+  window.location.href = '/';
+}
+
+// ── Cart ──────────────────────────────────────────────────────────────────────
+let cart = {};
+let allProducts = [];
+
+function addToCartBySku(sku) {
+  const p = allProducts.find(p => p.sku === sku);
+  if (p) addToCart(p);
+}
+
+function addToCart(product) {
+  if (!cart[product.sku]) {
+    cart[product.sku] = { ...product, quantity: 0 };
+  }
+  cart[product.sku].quantity++;
+  updateCartUI();
+}
+
+function removeFromCart(sku) {
+  if (cart[sku]) {
+    cart[sku].quantity--;
+    if (cart[sku].quantity <= 0) delete cart[sku];
+  }
+  updateCartUI();
+}
+
+function updateCartUI() {
+  const items = Object.values(cart);
+  const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
+  const count = items.reduce((s, i) => s + i.quantity, 0);
+
+  document.getElementById('cart-count').textContent = `${count} producto(s)`;
+  document.getElementById('cart-total').textContent = `$${total.toFixed(2)}`;
+  document.getElementById('cart-bar').classList.toggle('hidden', count === 0);
+
+  if (allProducts.length) renderProducts(allProducts);
+}
+
+// ── Products ──────────────────────────────────────────────────────────────────
+let searchTimeout;
+function searchProducts() {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(loadProducts, 300);
+}
+
+async function loadProducts() {
+  const search = document.getElementById('search-input').value;
+  const category = document.getElementById('category-filter').value;
+  document.getElementById('products-loading').classList.remove('hidden');
+  document.getElementById('products-grid').innerHTML = '';
+  try {
+    let url = '/api/products?';
+    if (search) url += `search=${encodeURIComponent(search)}&`;
+    if (category) url += `category=${encodeURIComponent(category)}`;
+    allProducts = await api(url);
+    renderProducts(allProducts);
+  } catch (e) {
+    document.getElementById('products-loading').textContent = 'Error al cargar productos.';
+  }
+}
+
+// Extract display-ready quantity/volume info from a product name.
+// Returns an object: { units, volume, label, isPackage }
+function parseProductSize(name) {
+  const unitsM = name.match(/(\d+)\s*(?:UN|[Uu]nidades?|[Pp]iezas?|[Pp]z)\b/);
+  const volM   = name.match(/(\d+(?:[.,]\d+)?)\s*(ml|ML|[Ll]t?)\b/);
+
+  const units = unitsM ? parseInt(unitsM[1]) : 1;
+  const volRaw = volM ? parseFloat(volM[1].replace(',', '.')) : null;
+  const volUnit = volM ? volM[2].toLowerCase() : null;
+
+  let volLabel = null;
+  if (volRaw !== null) {
+    if (volUnit === 'ml') {
+      volLabel = volRaw >= 1000 ? `${volRaw / 1000} L` : `${volRaw} ml`;
+    } else {
+      volLabel = `${volRaw} L`;
+    }
+  }
+
+  const isPackage = units > 1;
+  let label = null;
+  if (isPackage && volLabel) label = `${units} und. × ${volLabel}`;
+  else if (isPackage)        label = `${units} unidades`;
+  else if (volLabel)         label = volLabel;
+
+  return { units, volLabel, label, isPackage };
+}
+
+function renderProducts(products) {
+  document.getElementById('products-loading').classList.add('hidden');
+  const grid = document.getElementById('products-grid');
+  if (!products.length) {
+    grid.innerHTML = '<p class="col-span-full text-center text-gray-400 py-8">No se encontraron productos.</p>';
+    return;
+  }
+  grid.innerHTML = products.map(p => {
+    const inCart = cart[p.sku] ? cart[p.sku].quantity : 0;
+    const lowStock = p.stock < 20;
+    const size = parseProductSize(p.name);
+
+    // Size badge
+    const sizeBadge = size.label
+      ? `<span class="text-xs font-medium px-2 py-0.5 rounded-full ${size.isPackage ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-gray-100 text-gray-600'}">${size.isPackage ? '📦 ' : ''}${size.label}</span>`
+      : '';
+
+    // Unit price hint for packages
+    const unitHint = (size.isPackage && size.units > 1)
+      ? `<span class="text-xs text-gray-400">($${(p.price / size.units).toFixed(2)} c/u)</span>`
+      : '';
+
+    return `
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition p-4 flex flex-col">
+        <div class="flex-1">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            ${sizeBadge}
+            ${lowStock ? '<span class="text-xs badge-risk px-2 py-0.5 rounded-full">Poco stock</span>' : ''}
+          </div>
+          <h3 class="text-sm font-semibold text-gray-800 leading-tight mb-1">${p.name}</h3>
+          <span class="text-xs text-gray-400">${p.category || ''}</span>
+        </div>
+        <div class="mt-3 flex items-center justify-between">
+          <div>
+            <span class="text-lg font-bold text-gray-900">$${p.price.toFixed(2)}</span>
+            ${unitHint ? `<br><span class="text-xs text-gray-400">${unitHint}</span>` : ''}
+          </div>
+          <div class="flex items-center gap-2">
+            ${inCart > 0 ? `
+              <div class="flex items-center gap-1">
+                <button onclick="removeFromCart('${p.sku}')" class="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-lg flex items-center justify-center transition">−</button>
+                <span class="w-6 text-center text-sm font-semibold">${inCart}</span>
+                <button onclick="addToCartBySku('${p.sku}')" class="w-7 h-7 rounded-full arca-red hover:bg-red-700 text-white font-bold text-lg flex items-center justify-center transition">+</button>
+              </div>
+            ` : `
+              <button onclick="addToCartBySku('${p.sku}')" class="flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-3 py-1.5 rounded-lg text-sm font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Agregar
+              </button>
+            `}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── Checkout ──────────────────────────────────────────────────────────────────
+function showCheckout() {
+  const items = Object.values(cart);
+  const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
+  const iva = subtotal * 0.16;
+  const total = subtotal + iva;
+
+  document.getElementById('co-subtotal').textContent = `$${subtotal.toFixed(2)}`;
+  document.getElementById('co-iva').textContent = `$${iva.toFixed(2)}`;
+  document.getElementById('co-total').textContent = `$${total.toFixed(2)}`;
+
+  document.getElementById('checkout-items').innerHTML = items.map(i => `
+    <div class="flex justify-between items-center py-2 border-b border-gray-50">
+      <div class="flex-1">
+        <p class="text-sm font-medium text-gray-800">${i.name}</p>
+        <p class="text-xs text-gray-400">SKU: ${i.sku} · Cantidad: ${i.quantity}</p>
+      </div>
+      <span class="text-sm font-semibold text-gray-700">$${(i.price * i.quantity).toFixed(2)}</span>
+    </div>`).join('');
+
+  document.getElementById('checkout-modal').classList.remove('hidden');
+}
+
+function closeCheckout() {
+  document.getElementById('checkout-modal').classList.add('hidden');
+}
+
+async function placeOrder() {
+  const items = Object.values(cart);
+  if (!items.length) return;
+
+  const cedis = document.getElementById('checkout-cedis').value;
+  const btn = document.getElementById('place-order-btn');
+  const errEl = document.getElementById('checkout-error');
+  errEl.classList.add('hidden');
+  btn.disabled = true;
+  btn.innerHTML = '<svg class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Procesando...';
+
+  try {
+    const result = await api('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        cedis,
+        country: 'México',
+        lines: items.map(i => ({ sku: i.sku, product_name: i.name, quantity: i.quantity, unit_price: i.price }))
+      })
+    });
+
+    cart = {};
+    updateCartUI();
+    closeCheckout();
+
+    let msg = `✅ Pedido #${result.id} registrado exitosamente!\nSAP ID: ${result.sap_order_id}`;
+    if (result.lines_at_risk > 0) {
+      msg += `\n\n⚠️ ${result.lines_at_risk} producto(s) con riesgo de sustitución. Revisa tus notificaciones.`;
+    }
+    alert(msg);
+    showView('orders');
+    loadOrders();
+    loadNotifications();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+    btn.disabled = false;
+    btn.innerHTML = 'Confirmar Pedido';
+  }
+}
+
+// ── Orders ────────────────────────────────────────────────────────────────────
+async function loadOrders() {
+  document.getElementById('orders-loading').classList.remove('hidden');
+  document.getElementById('orders-list').innerHTML = '';
+  try {
+    const orders = await api('/api/orders');
+    renderOrders(orders);
+  } catch (e) {
+    document.getElementById('orders-loading').textContent = 'Error al cargar pedidos.';
+  }
+}
+
+const statusBadge = {
+  'Entregado': 'badge-ok',
+  'En camino': 'badge-transit',
+  'En preparación': 'badge-pending',
+  'Registrado': 'bg-gray-100 text-gray-600 border border-gray-200'
+};
+const statusIcon = {
+  'Entregado': '✅',
+  'En camino': '🚚',
+  'En preparación': '⚙️',
+  'Registrado': '📋'
+};
+
+function renderOrders(orders) {
+  document.getElementById('orders-loading').classList.add('hidden');
+  const list = document.getElementById('orders-list');
+  if (!orders.length) {
+    list.innerHTML = '<div class="text-center py-16 text-gray-400"><p class="text-5xl mb-4">📦</p><p class="text-lg font-medium">Aún no tienes pedidos</p><p class="text-sm mt-1">Ve al catálogo para hacer tu primer pedido</p></div>';
+    return;
+  }
+  list.innerHTML = orders.map(o => `
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 hover:shadow-md transition cursor-pointer" onclick="openOrderDetail(${o.id})">
+      <div class="flex justify-between items-start">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="font-bold text-gray-900">Pedido #${o.id}</span>
+            <span class="text-xs px-2 py-0.5 rounded-full font-medium ${statusBadge[o.status] || 'bg-gray-100 text-gray-600'}">${statusIcon[o.status] || ''} ${o.status}</span>
+            ${o.lines_at_risk > 0 ? `<span class="text-xs badge-risk px-2 py-0.5 rounded-full">⚠️ ${o.lines_at_risk} con riesgo</span>` : ''}
+          </div>
+          <p class="text-sm text-gray-500">CEDIS: ${o.cedis} · ${o.lines_count} línea(s) · ${new Date(o.created_at).toLocaleDateString('es-MX', {day:'numeric',month:'short',year:'numeric'})}</p>
+          <p class="text-xs text-gray-400 mt-0.5">SAP: ${o.sap_order_id || '—'}</p>
+        </div>
+        <span class="text-lg font-bold text-gray-900">$${o.total.toFixed(2)}</span>
+      </div>
+    </div>`).join('');
+}
+
+async function openOrderDetail(orderId) {
+  const modal = document.getElementById('order-modal');
+  const content = document.getElementById('order-modal-content');
+  content.innerHTML = '<div class="text-center py-8"><svg class="w-8 h-8 spinner mx-auto text-gray-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg></div>';
+  modal.classList.remove('hidden');
+
+  try {
+    const order = await api(`/api/orders/${orderId}`);
+    document.getElementById('order-modal-title').textContent = `Pedido #${order.id}`;
+    content.innerHTML = `
+      <div class="flex flex-wrap gap-3 mb-4">
+        <span class="text-sm px-3 py-1 rounded-full font-medium ${statusBadge[order.status] || 'bg-gray-100 text-gray-600'}">${statusIcon[order.status] || ''} ${order.status}</span>
+        <span class="text-sm text-gray-500">CEDIS: <strong>${order.cedis}</strong></span>
+        <span class="text-sm text-gray-500">SAP: <strong>${order.sap_order_id || '—'}</strong></span>
+      </div>
+      <div class="space-y-3 mb-4">
+        ${order.lines.map(l => `
+          <div class="p-3 rounded-xl border ${l.needs_substitution ? 'border-red-200 bg-red-50' : 'border-gray-100 bg-gray-50'}">
+            <div class="flex justify-between items-start">
+              <div class="flex-1">
+                <p class="text-sm font-semibold text-gray-800">${l.product_name}</p>
+                <p class="text-xs text-gray-500 mt-0.5">SKU: ${l.sku} · Cant: ${l.quantity} · $${l.unit_price.toFixed(2)}</p>
+                ${l.needs_substitution ? `
+                  <p class="text-xs text-red-600 font-medium mt-1">⚠️ Riesgo de sustitución: ${(l.substitution_probability*100).toFixed(0)}%</p>
+                  ${l.substitute_name ? `<p class="text-xs text-orange-600 mt-0.5">🔄 Sustituto elegido: <strong>${l.substitute_name}</strong></p>` : ''}
+                  ${l.survey_id && l.survey_status === 'pending' ? `
+                    <button onclick="openSurveyModal(${l.survey_id}, ${orderId})" class="mt-2 text-xs bg-red-600 text-white px-3 py-1 rounded-lg hover:bg-red-700 transition">
+                      ⚠️ Elegir alternativa →
+                    </button>` : ''}
+                ` : ''}
+              </div>
+              <span class="text-sm font-bold text-gray-700">$${(l.unit_price * l.quantity).toFixed(2)}</span>
+            </div>
+          </div>`).join('')}
+      </div>
+      <div class="border-t pt-3 text-right">
+        <p class="text-sm text-gray-500">Total: <strong class="text-gray-900 text-lg">$${order.total.toFixed(2)}</strong></p>
+      </div>`;
+
+    // Setup WebSocket for live updates
+    setupOrderWebSocket(orderId);
+  } catch (e) {
+    content.innerHTML = `<p class="text-red-600 text-center py-8">${e.message}</p>`;
+  }
+}
+
+let _activeOrderWs = null;
+function setupOrderWebSocket(orderId) {
+  if (_activeOrderWs) _activeOrderWs.close();
+  const ws = new WebSocket(`ws://localhost:8000/ws/orders/${orderId}`);
+  ws.onmessage = () => {
+    loadOrders();
+    // Silently refresh the order detail modal if it's open
+    const modal = document.getElementById('order-modal');
+    if (!modal.classList.contains('hidden')) openOrderDetail(orderId);
+  };
+  ws.onerror = ws.onclose = () => {};
+  _activeOrderWs = ws;
+}
+
+// ── Inline Survey Modal ────────────────────────────────────────────────────────
+let _surveyId = null;
+let _surveyOrderId = null;
+let _surveySelected = null;
+let _surveyTimerInterval = null;
+let _surveyTotalMs = 0;
+
+async function openSurveyModal(surveyId, orderId) {
+  _surveyId = surveyId;
+  _surveyOrderId = orderId;
+  _surveySelected = null;
+  document.getElementById('survey-submit-btn').disabled = true;
+  document.getElementById('survey-options-list').innerHTML = '<p class="text-center text-gray-400 py-4">Cargando...</p>';
+  document.getElementById('survey-modal').classList.remove('hidden');
+
+  try {
+    const s = await api(`/api/survey/${surveyId}`);
+    if (s.status !== 'pending') {
+      document.getElementById('survey-options-list').innerHTML = '<p class="text-center text-gray-500 py-4">Esta encuesta ya fue respondida o expiró.</p>';
+      return;
+    }
+    document.getElementById('survey-original-name').textContent = `Producto no disponible: ${s.original_product_name}`;
+
+    // Timer
+    if (_surveyTimerInterval) clearInterval(_surveyTimerInterval);
+    const expiresAt = new Date(s.expires_at);
+    _surveyTotalMs = expiresAt - new Date();
+    function updateTimer() {
+      const rem = expiresAt - new Date();
+      if (rem <= 0) { clearInterval(_surveyTimerInterval); closeSurveyModal(); return; }
+      const mins = Math.floor(rem / 60000);
+      const secs = Math.floor((rem % 60000) / 1000);
+      document.getElementById('survey-timer-text').textContent = `${mins}:${secs.toString().padStart(2,'0')}`;
+      document.getElementById('survey-timer-bar').style.width = `${Math.max(0, rem / _surveyTotalMs * 100)}%`;
+    }
+    updateTimer();
+    _surveyTimerInterval = setInterval(updateTimer, 1000);
+
+    // Options
+    document.getElementById('survey-options-list').innerHTML = s.options.map((opt, i) => {
+      const isDown = opt.price_label?.startsWith('−');
+      const isUp   = opt.price_label?.startsWith('+');
+      const priceColor = isDown ? 'text-green-700 bg-green-50 border-green-200'
+                       : isUp   ? 'text-orange-700 bg-orange-50 border-orange-200'
+                                : 'text-gray-600 bg-gray-50 border-gray-200';
+      return `
+      <div id="sopt-${i}" onclick="selectSurveyOption('${opt.sku}','${opt.name.replace(/'/g,"\\'")}',${i})"
+        class="p-3 rounded-xl border-2 border-transparent bg-gray-50 hover:border-red-400 hover:bg-red-50 cursor-pointer transition">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-sm font-semibold text-gray-800">${opt.name}</p>
+            <div class="flex items-center gap-2 mt-1 flex-wrap">
+              ${opt.price ? `<span class="text-sm font-bold">$${opt.price.toFixed(2)}</span>` : ''}
+              ${opt.price_label ? `<span class="text-xs border rounded-full px-2 py-0.5 ${priceColor}">${opt.price_label}</span>` : ''}
+              ${opt.similarity != null && opt.similarity < 1 ? `<span class="text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">${Math.round(opt.similarity*100)}% similar</span>` : ''}
+            </div>
+          </div>
+          <div id="scheck-${i}" class="hidden w-6 h-6 bg-red-600 rounded-full flex items-center justify-center flex-shrink-0">
+            <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch(e) {
+    document.getElementById('survey-options-list').innerHTML = `<p class="text-red-500 text-center py-4">${e.message}</p>`;
+  }
+}
+
+function selectSurveyOption(sku, name, idx) {
+  _surveySelected = { sku, name };
+  document.querySelectorAll('[id^="sopt-"]').forEach((el, i) => {
+    el.classList.toggle('border-red-500', i === idx);
+    el.classList.toggle('bg-red-50', i === idx);
+    el.classList.toggle('border-transparent', i !== idx);
+    document.getElementById(`scheck-${i}`).classList.toggle('hidden', i !== idx);
+  });
+  document.getElementById('survey-submit-btn').disabled = false;
+}
+
+async function submitSurveyInline() {
+  if (!_surveySelected) return;
+  try {
+    document.getElementById('survey-submit-btn').disabled = true;
+    await api(`/api/survey/${_surveyId}/answer`, {
+      method: 'POST',
+      body: JSON.stringify({ selected_sku: _surveySelected.sku, selected_name: _surveySelected.name })
+    });
+    clearInterval(_surveyTimerInterval);
+    closeSurveyModal();
+    // Reload the order detail to show the updated substitute
+    if (_surveyOrderId) openOrderDetail(_surveyOrderId);
+    loadOrders();
+  } catch(e) {
+    alert('Error al confirmar: ' + e.message);
+    document.getElementById('survey-submit-btn').disabled = false;
+  }
+}
+
+function closeSurveyModal() {
+  document.getElementById('survey-modal').classList.add('hidden');
+  if (_surveyTimerInterval) { clearInterval(_surveyTimerInterval); _surveyTimerInterval = null; }
+}
+
+function closeOrderModal() {
+  document.getElementById('order-modal').classList.add('hidden');
+}
+
+// ── Notifications ─────────────────────────────────────────────────────────────
+async function loadNotifications() {
+  try {
+    const notifs = await api('/api/notifications');
+    const unread = notifs.filter(n => !n.read).length;
+    const badge = document.getElementById('notif-badge');
+    badge.textContent = unread;
+    badge.classList.toggle('hidden', unread === 0);
+
+    document.getElementById('notif-list').innerHTML = notifs.length ? notifs.map(n => `
+      <div class="p-4 ${n.read ? '' : 'bg-red-50'} hover:bg-gray-50 transition cursor-pointer" onclick="markRead(${n.id}, this)">
+        <div class="flex gap-3">
+          <div class="mt-0.5 ${n.read ? 'text-gray-300' : 'text-red-500'}">
+            ${n.type === 'substitution_alert' ? '⚠️' : n.type === 'points_awarded' ? '⭐' : '📦'}
+          </div>
+          <div class="flex-1">
+            <p class="text-sm text-gray-800 ${n.read ? '' : 'font-medium'}">${n.message}</p>
+            <p class="text-xs text-gray-400 mt-0.5">${new Date(n.created_at).toLocaleString('es-MX')}</p>
+            ${n.order_id && n.type === 'substitution_alert' ? `
+              <button onclick="event.stopPropagation(); document.getElementById('notif-panel').classList.add('hidden'); openOrderDetail(${n.order_id})" class="mt-1 text-xs text-red-600 font-semibold hover:underline">
+                Ver pedido y elegir alternativa →
+              </button>` : ''}
+          </div>
+        </div>
+      </div>`).join('') : '<p class="p-6 text-center text-gray-400 text-sm">Sin notificaciones</p>';
+  } catch (e) {}
+}
+
+async function markRead(id, el) {
+  try {
+    await api(`/api/notifications/${id}/read`, { method: 'PUT' });
+    el.classList.remove('bg-red-50');
+    await loadNotifications();
+  } catch (e) {}
+}
+
+async function markAllRead() {
+  try {
+    await api('/api/notifications/read-all', { method: 'PUT' });
+    await loadNotifications();
+  } catch (e) {}
+}
+
+function toggleNotifications() {
+  const panel = document.getElementById('notif-panel');
+  panel.classList.toggle('hidden');
+}
+
+document.addEventListener('click', (e) => {
+  const panel = document.getElementById('notif-panel');
+  if (!panel.classList.contains('hidden') && !e.target.closest('#notif-panel') && !e.target.closest('button[onclick="toggleNotifications()"]')) {
+    panel.classList.add('hidden');
+  }
+});
+
+// ── View switching ─────────────────────────────────────────────────────────────
+function showView(view) {
+  document.getElementById('view-catalog').classList.toggle('hidden', view !== 'catalog');
+  document.getElementById('view-orders').classList.toggle('hidden', view !== 'orders');
+
+  ['catalog', 'orders'].forEach(v => {
+    const btn = document.getElementById(`tab-${v}`);
+    const active = v === view;
+    btn.className = `px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition ${active ? 'border-red-600 text-red-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`;
+  });
+
+  if (view === 'orders') loadOrders();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  try {
+    const cats = await api('/api/products/categories');
+    const sel = document.getElementById('category-filter');
+    cats.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c; opt.textContent = c;
+      sel.appendChild(opt);
+    });
+  } catch (e) {}
+  loadProducts();
+  loadNotifications();
+  setInterval(loadNotifications, 30000);
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arca Continental — Portal de Pedidos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .arca-red { background: #E3001B; }
+    .arca-red-text { color: #E3001B; }
+    .gradient-bg { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); }
+    .glass { background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+    .spinner { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .slide-in { animation: slideIn 0.3s ease-out; }
+    @keyframes slideIn { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:translateY(0); } }
+  </style>
+</head>
+<body class="gradient-bg min-h-screen flex items-center justify-center p-4">
+
+  <div class="w-full max-w-md slide-in">
+    <!-- Logo & Header -->
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl arca-red shadow-2xl mb-4">
+        <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+        </svg>
+      </div>
+      <h1 class="text-3xl font-bold text-white">Arca Continental</h1>
+      <p class="text-blue-200 mt-1">Portal de Gestión de Pedidos</p>
+    </div>
+
+    <!-- Card -->
+    <div class="glass rounded-2xl p-8 shadow-2xl">
+      <!-- Tabs -->
+      <div class="flex rounded-xl bg-white/10 p-1 mb-6">
+        <button id="tab-login" onclick="showTab('login')"
+          class="flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all duration-200 bg-white text-gray-800 shadow">
+          Iniciar Sesión
+        </button>
+        <button id="tab-register" onclick="showTab('register')"
+          class="flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all duration-200 text-white/70 hover:text-white">
+          Registrarse
+        </button>
+      </div>
+
+      <!-- Error banner -->
+      <div id="error-banner" class="hidden mb-4 p-3 bg-red-500/20 border border-red-400/30 rounded-lg text-red-200 text-sm"></div>
+
+      <!-- Login Form -->
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-blue-100 mb-1">Correo electrónico</label>
+          <input type="email" id="login-email" required placeholder="tu@correo.com"
+            class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-transparent transition" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-blue-100 mb-1">Contraseña</label>
+          <input type="password" id="login-password" required placeholder="••••••••"
+            class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-red-400 transition" />
+        </div>
+        <button type="submit" id="login-btn"
+          class="w-full py-3 px-6 arca-red hover:bg-red-700 text-white font-semibold rounded-xl transition-all duration-200 shadow-lg hover:shadow-red-500/25 flex items-center justify-center gap-2">
+          <span>Ingresar</span>
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" onsubmit="handleRegister(event)" class="space-y-4 hidden">
+        <div>
+          <label class="block text-sm font-medium text-blue-100 mb-1">Nombre completo</label>
+          <input type="text" id="reg-name" required placeholder="Juan Pérez"
+            class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-red-400 transition" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-blue-100 mb-1">Correo electrónico</label>
+          <input type="email" id="reg-email" required placeholder="tu@correo.com"
+            class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-red-400 transition" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-blue-100 mb-1">Contraseña</label>
+          <input type="password" id="reg-password" required placeholder="••••••••"
+            class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-red-400 transition" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-blue-100 mb-1">Tipo de cuenta</label>
+          <select id="reg-role"
+            class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white focus:outline-none focus:ring-2 focus:ring-red-400 transition">
+            <option value="client" class="bg-gray-800">Cliente</option>
+            <option value="operator" class="bg-gray-800">Operador</option>
+          </select>
+        </div>
+        <button type="submit" id="register-btn"
+          class="w-full py-3 px-6 arca-red hover:bg-red-700 text-white font-semibold rounded-xl transition-all duration-200 shadow-lg flex items-center justify-center gap-2">
+          <span>Crear cuenta</span>
+        </button>
+      </form>
+
+      <!-- Demo accounts hint -->
+      <div class="mt-6 p-3 bg-white/5 rounded-xl border border-white/10">
+        <p class="text-xs text-white/60 font-medium mb-2">Cuentas demo:</p>
+        <div class="space-y-1 text-xs text-white/50">
+          <p>🛒 <span class="font-mono">cliente@demo.com</span> / demo123</p>
+          <p>⚙️ <span class="font-mono">operador@demo.com</span> / demo123</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:8000';
+
+    function showTab(tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('register-form').classList.toggle('hidden', isLogin);
+
+      const active = 'bg-white text-gray-800 shadow';
+      const inactive = 'text-white/70 hover:text-white';
+      document.getElementById('tab-login').className = `flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all duration-200 ${isLogin ? active : inactive}`;
+      document.getElementById('tab-register').className = `flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all duration-200 ${!isLogin ? active : inactive}`;
+      clearError();
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('error-banner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function clearError() {
+      document.getElementById('error-banner').classList.add('hidden');
+    }
+
+    function setLoading(btnId, loading) {
+      const btn = document.getElementById(btnId);
+      btn.disabled = loading;
+      btn.innerHTML = loading
+        ? `<svg class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg><span>Procesando...</span>`
+        : btn.dataset.original || btn.innerHTML;
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      clearError();
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+
+      setLoading('login-btn', true);
+      try {
+        const form = new FormData();
+        form.append('username', email);
+        form.append('password', password);
+
+        const res = await fetch(`${API}/api/auth/login`, { method: 'POST', body: form });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.detail || 'Error al iniciar sesión');
+
+        localStorage.setItem('token', data.access_token);
+        localStorage.setItem('user', JSON.stringify(data.user));
+
+        if (data.user.role === 'client') {
+          window.location.href = '/dashboard';
+        } else {
+          window.location.href = '/operator';
+        }
+      } catch (err) {
+        showError(err.message);
+        setLoading('login-btn', false);
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      clearError();
+      const payload = {
+        name: document.getElementById('reg-name').value,
+        email: document.getElementById('reg-email').value,
+        password: document.getElementById('reg-password').value,
+        role: document.getElementById('reg-role').value
+      };
+
+      setLoading('register-btn', true);
+      try {
+        const res = await fetch(`${API}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Error al registrarse');
+
+        localStorage.setItem('token', data.access_token);
+        localStorage.setItem('user', JSON.stringify(data.user));
+
+        window.location.href = payload.role === 'client' ? '/dashboard' : '/operator';
+      } catch (err) {
+        showError(err.message);
+        setLoading('register-btn', false);
+      }
+    }
+
+    // Redirect if already logged in
+    const token = localStorage.getItem('token');
+    const user = JSON.parse(localStorage.getItem('user') || 'null');
+    if (token && user) {
+      window.location.href = user.role === 'client' ? '/dashboard' : '/operator';
+    }
+  </script>
+</body>
+</html>

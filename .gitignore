@@ -1,0 +1,39 @@
+# Configuración local de Claude Code
+.claude/
+
+# Base de datos SQLite (se genera automáticamente con seed_db.py)
+backend/arca_portal.db
+
+# Modelos ML entrenados (se generan con train_model.py)
+backend/ml/model.pkl
+backend/ml/encoders.pkl
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Entornos virtuales
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
